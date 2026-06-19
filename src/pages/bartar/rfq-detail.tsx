@@ -16,6 +16,7 @@ export default function RfqDetailPage() {
   const queryClient = useQueryClient();
   const [selectedOfferId, setSelectedOfferId] = useState("");
   const [showCreateDeal, setShowCreateDeal] = useState(false);
+  const [agreedPrice, setAgreedPrice] = useState("");
 
   const { data: rfq, isLoading } = useQuery({
     queryKey: ["rfq", rfqId],
@@ -37,12 +38,10 @@ export default function RfqDetailPage() {
 
   const cancelRfq = useMutation({
     mutationFn: async (reason: string) => {
-      const res = await customFetch<any>(`/api/v1/bartar/rfq/${rfqId}/cancel`, {
+      return customFetch<any>(`/api/v1/bartar/rfq/${rfqId}/cancel`, {
         method: "PATCH",
         body: JSON.stringify({ reason }),
       });
-      if (!res.ok) throw new Error(await res.text());
-      return res;
     },
     onSuccess: () => {
       toast.success("RFQ cancelled");
@@ -53,12 +52,10 @@ export default function RfqDetailPage() {
 
   const createDeal = useMutation({
     mutationFn: async () => {
-      const res = await customFetch<any>("/api/v1/bartar/deals", {
+      return customFetch<any>("/api/v1/bartar/deals", {
         method: "POST",
-        body: JSON.stringify({ rfqId, offerId: selectedOfferId, agreedPricePerKg: 0, quantityKg: rfq?.quantityKg }),
+        body: JSON.stringify({ rfqId, offerId: selectedOfferId, agreedPricePerKg: Number(agreedPrice), quantityKg: rfq?.quantityKg }),
       });
-      if (!res.ok) throw new Error(await res.text());
-      return res;
     },
     onSuccess: (deal) => {
       toast.success("Deal created");

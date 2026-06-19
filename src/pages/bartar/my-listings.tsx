@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { fetchMyListings, deleteListing } from "@/lib/bartar-api";
-import { PlusCircle, Package, Edit, Trash2, AlertTriangle, Loader2 } from "lucide-react";
+import { fetchMyListings, deleteListing, updateListing } from "@/lib/bartar-api";
+import { PlusCircle, Package, Edit, Trash2, AlertTriangle, Loader2, ImageIcon, Upload, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +19,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { customFetch } from "@workspace/api-client-react";
 
 const STATUS_BADGES: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
   ACTIVE: { label: "Active", variant: "default" },
@@ -32,6 +41,62 @@ export default function MyListingsPage() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingListing, setEditingListing] = useState<any | null>(null);
+  const [editImageUrls, setEditImageUrls] = useState<string[]>([]);
+  const [uploadingEditImages, setUploadingEditImages] = useState(false);
+  const [savingImages, setSavingImages] = useState(false);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleEditImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files?.length) return;
+
+    const remaining = 4 - editImageUrls.length;
+    const toUpload = Array.from(files).slice(0, remaining);
+
+    setUploadingEditImages(true);
+    try {
+      for (const file of toUpload) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const result = await customFetch<{ url: string; key: string }>(
+          "/api/v1/bartar/listings/images/upload",
+          { method: "POST", body: formData }
+        );
+        setEditImageUrls((prev) => [...prev, result.url]);
+      }
+      toast.success("Images uploaded");
+    } catch (err: any) {
+      toast.error(err?.data?.error ?? err.message);
+    } finally {
+      setUploadingEditImages(false);
+      if (editFileInputRef.current) editFileInputRef.current.value = "";
+    }
+  };
+
+  const removeEditImage = (index: number) => {
+    setEditImageUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const openEditModal = (listing: any) => {
+    setEditingListing(listing);
+    setEditImageUrls(listing.imageUrls ?? []);
+  };
+
+  const saveImages = async () => {
+    if (!editingListing) return;
+    setSavingImages(true);
+    try {
+      await updateListing(editingListing.id, { imageUrls: editImageUrls.length > 0 ? editImageUrls : null });
+      toast.success("Images updated");
+      queryClient.invalidateQueries({ queryKey: ["my-bartar-listings"] });
+      setEditingListing(null);
+    } catch (err: any) {
+      toast.error(err?.data?.error ?? err.message);
+    } finally {
+      setSavingImages(false);
+    }
+  };
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["my-bartar-listings"],
@@ -104,7 +169,17 @@ export default function MyListingsPage() {
               <Card key={listing.id} className="hover:border-primary/30 transition-colors">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                      <div className="h-16 w-16 rounded-lg bg-muted overflow-hidden shrink-0">
+                        {listing.imageUrls?.[0] ? (
+                          <img src={listing.imageUrls[0]} alt={listing.commodity} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground/40">
+                            <ImageIcon className="h-6 w-6" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-foreground text-lg">{listing.commodity}</h3>
                         <Badge variant={badgeCfg.variant}>{badgeCfg.label}</Badge>
@@ -119,7 +194,17 @@ export default function MyListingsPage() {
                         Created {new Date(listing.createdAt).toLocaleDateString()}
                       </p>
                     </div>
+                  </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditModal(listing)}
+                        title="Edit images"
+                      >
+                        <ImageIcon className="h-4 w-4 mr-1" />
+                        Images
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -170,6 +255,65 @@ export default function MyListingsPage() {
           })}
         </div>
       )}
+
+      {/* Edit Images Dialog */}
+      <Dialog open={!!editingListing} onOpenChange={(o) => { if (!o) setEditingListing(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Manage Images</DialogTitle>
+            <DialogDescription>
+              Update images for {editingListing?.commodity}. Maximum 4 images.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="flex flex-wrap gap-3">
+              {editImageUrls.map((url, idx) => (
+                <div key={idx} className="relative h-24 w-24 rounded-lg overflow-hidden border border-border group">
+                  <img src={url} alt={`Image ${idx + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removeEditImage(idx)}
+                    className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="h-4 w-4 text-white" />
+                  </button>
+                </div>
+              ))}
+              {editImageUrls.length < 4 && (
+                <button
+                  type="button"
+                  onClick={() => editFileInputRef.current?.click()}
+                  disabled={uploadingEditImages}
+                  className="h-24 w-24 rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                >
+                  {uploadingEditImages ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : (
+                    <>
+                      <Upload className="h-6 w-6" />
+                      <span className="text-xs">{editImageUrls.length}/4</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            <input
+              ref={editFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={handleEditImageUpload}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingListing(null)}>Cancel</Button>
+            <Button onClick={saveImages} disabled={savingImages}>
+              {savingImages ? "Saving..." : "Save Images"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

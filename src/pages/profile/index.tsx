@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useGetMe, useUpdateMe, useUpdatePin, useChangePassword } from "@workspace/api-client-react";
+import { useState, useRef } from "react";
+import { useGetMe, useUpdateMe, useUpdatePin, useChangePassword, customFetch } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { User, Mail, Phone, MapPin, Building, ShieldCheck, Settings, Lock, KeyRound } from "lucide-react";
+import { User, Mail, Phone, MapPin, Building, ShieldCheck, Settings, Lock, KeyRound, Upload, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 
@@ -60,6 +60,31 @@ export default function Profile() {
   const [confirmPin, setConfirmPin] = useState("");
 
   const updatePinMutation = useUpdatePin();
+
+  // Avatar Upload
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      await customFetch<{ url: string; key: string }>("/api/v1/users/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      toast({ title: "Success", description: "Avatar updated" });
+      refetch();
+    } catch (err: any) {
+      toast({ title: "Error", description: err?.data?.error ?? err.message, variant: "destructive" });
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   // Language
   const [showLanguage, setShowLanguage] = useState(false);
@@ -181,12 +206,36 @@ export default function Profile() {
         <div className="h-32 bg-muted/50 w-full"></div>
         <CardContent className="px-6 pb-6 pt-0 relative">
           <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 -mt-16 sm:-mt-12 mb-6">
-            <Avatar className="h-32 w-32 border-4 border-background shadow-sm">
-              <AvatarImage src={user.avatarUrl || ""} alt={user.firstName || "User"} />
-              <AvatarFallback className="text-4xl bg-primary/10 text-primary">
-                {(user.firstName?.[0] || "") + (user.lastName?.[0] || "")}
-              </AvatarFallback>
-            </Avatar>
+            <div className="flex flex-col items-center gap-2">
+              <Avatar className="h-32 w-32 border-4 border-background shadow-sm">
+                <AvatarImage src={user.avatarUrl || ""} alt={user.firstName || "User"} />
+                <AvatarFallback className="text-4xl bg-primary/10 text-primary">
+                  {(user.firstName?.[0] || "") + (user.lastName?.[0] || "")}
+                </AvatarFallback>
+              </Avatar>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 h-8 text-xs"
+                disabled={uploadingAvatar}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploadingAvatar ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {uploadingAvatar ? "Uploading..." : "Upload Avatar"}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarUpload}
+                disabled={uploadingAvatar}
+              />
+            </div>
             <div className="text-center sm:text-left flex-1 pb-2">
               <h2 className="text-2xl font-bold">
                 {user.firstName} {user.lastName}

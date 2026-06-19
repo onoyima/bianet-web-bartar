@@ -37,9 +37,7 @@ export default function NewRfqPage() {
 
   const createRfq = useMutation({
     mutationFn: async (body: any) => {
-      const res = await customFetch<any>("/api/v1/bartar/rfq", { method: "POST", body: JSON.stringify(body) });
-      if (!res.ok) throw new Error(await res.text());
-      return res;
+      return customFetch<any>("/api/v1/bartar/rfq", { method: "POST", body: JSON.stringify(body) });
     },
     onSuccess: () => {
       toast.success("RFQ created successfully");

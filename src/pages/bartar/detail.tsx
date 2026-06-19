@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ShieldCheck, FileText, Scale, HandshakeIcon, MessageSquare } from "lucide-react";
+import { ArrowLeft, ShieldCheck, FileText, Scale, HandshakeIcon, MessageSquare, ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
@@ -27,6 +27,10 @@ export default function BartarDetail() {
   const [pin, setPin] = useState("");
   const [isOrdering, setIsOrdering] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Image gallery
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const imageUrls = listing?.imageUrls ?? [];
 
   // Negotiation state
   const [negotiations, setNegotiations] = useState<any[]>([]);
@@ -131,6 +135,51 @@ export default function BartarDetail() {
         <ArrowLeft className="h-4 w-4 mr-2" />
         Back to Exchange
       </Link>
+
+      {/* Image Gallery */}
+      <div className="relative w-full h-[300px] md:h-[400px] rounded-xl overflow-hidden bg-muted">
+        {imageUrls.length > 0 ? (
+          <>
+            <img
+              src={imageUrls[currentImageIndex]}
+              alt={`${listing.commodity} image ${currentImageIndex + 1}`}
+              className="w-full h-full object-cover"
+            />
+            {imageUrls.length > 1 && (
+              <>
+                <button
+                  onClick={() => setCurrentImageIndex((prev) => (prev === 0 ? imageUrls.length - 1 : prev - 1))}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 transition-colors"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={() => setCurrentImageIndex((prev) => (prev === imageUrls.length - 1 ? 0 : prev + 1))}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 transition-colors"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
+                  {imageUrls.map((_, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setCurrentImageIndex(idx)}
+                      className={`h-2 w-2 rounded-full transition-colors ${
+                        idx === currentImageIndex ? "bg-white" : "bg-white/50"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+            <ImageIcon className="h-16 w-16 mb-2" />
+            <span className="text-sm">No images available</span>
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-2 space-y-6">

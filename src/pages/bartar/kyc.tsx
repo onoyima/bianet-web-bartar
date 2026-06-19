@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useLocation } from "wouter";
-import { useSubmitKyc, useGetKycStatus } from "@workspace/api-client-react";
+import { useSubmitKyc, useGetKycStatus, customFetch } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Upload, FileText, Eye, X, Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const schema = z.object({
@@ -27,6 +27,101 @@ export default function KycVerification() {
   const { data: kycStatus, isLoading: isStatusLoading, refetch } = useGetKycStatus();
   const submitKycMutation = useSubmitKyc();
   const [isLoading, setIsLoading] = useState(false);
+  const [uploading, setUploading] = useState<Record<string, boolean>>({});
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const handleUpload = async (fieldName: string, file: File) => {
+    setUploading((prev) => ({ ...prev, [fieldName]: true }));
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const result = await customFetch<{ url: string; key: string }>("/api/v1/kyc/documents/upload", {
+        method: "POST",
+        body: formData,
+      });
+      form.setValue(fieldName as any, result.url, { shouldValidate: true });
+      toast({ title: "Uploaded", description: `${fieldName} uploaded successfully.` });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err?.data?.error ?? err.message, variant: "destructive" });
+    } finally {
+      setUploading((prev) => ({ ...prev, [fieldName]: false }));
+      if (fileInputRefs.current[fieldName]) fileInputRefs.current[fieldName]!.value = "";
+    }
+  };
+
+  const handleRemoveDoc = (fieldName: string) => {
+    form.setValue(fieldName as any, "", { shouldValidate: true });
+  };
+
+  const isPdf = (url: string) => url.toLowerCase().endsWith(".pdf");
+
+  const DocumentUpload = ({ fieldName, label, accept = "image/*,.pdf" }: { fieldName: string; label: string; accept?: string }) => {
+    const value = form.watch(fieldName as any) as string;
+    const isUploading = uploading[fieldName];
+
+    return (
+      <FormField
+        control={form.control}
+        name={fieldName as any}
+        render={() => (
+          <FormItem>
+            <FormLabel>{label}</FormLabel>
+            <FormControl>
+              {value ? (
+                <div className="flex items-center gap-3 p-3 rounded-md border border-border bg-muted/30">
+                  {isPdf(value) ? (
+                    <FileText className="h-8 w-8 text-blue-500 shrink-0" />
+                  ) : (
+                    <img src={value} alt={label} className="h-10 w-10 rounded object-cover shrink-0" />
+                  )}
+                  <span className="flex-1 text-sm truncate text-muted-foreground">
+                    {isPdf(value) ? "PDF Document" : "Image uploaded"}
+                  </span>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild>
+                    <a href={value} target="_blank" rel="noopener noreferrer">
+                      <Eye className="h-4 w-4" />
+                    </a>
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive" onClick={() => handleRemoveDoc(fieldName)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div>
+                  <input
+                    ref={(el) => { fileInputRefs.current[fieldName] = el; }}
+                    type="file"
+                    accept={accept}
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleUpload(fieldName, file);
+                    }}
+                    disabled={isUploading}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={isUploading}
+                    onClick={() => fileInputRefs.current[fieldName]?.click()}
+                  >
+                    {isUploading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    {isUploading ? "Uploading..." : "Upload file"}
+                  </Button>
+                </div>
+              )}
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    );
+  };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -116,7 +211,7 @@ export default function KycVerification() {
       <Card>
         <CardHeader>
           <CardTitle>Business Details</CardTitle>
-          <CardDescription>Enter your CAC registration number and document URLs (In a real app, these would be file uploads).</CardDescription>
+          <CardDescription>Enter your CAC registration number and upload required documents.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -136,34 +231,23 @@ export default function KycVerification() {
               />
 
               <div className="space-y-4 pt-4 border-t border-border">
-                <h3 className="font-semibold text-sm">Document Links</h3>
-                
-                <FormField
-                  control={form.control}
-                  name="businessDocUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Business Registration Certificate URL</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://..." {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <h3 className="font-semibold text-sm">Document Uploads</h3>
 
-                <FormField
-                  control={form.control}
-                  name="governmentIdUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Director's Government ID URL</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://..." {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                <DocumentUpload
+                  fieldName="businessDocUrl"
+                  label="Business Registration Certificate"
+                />
+                <DocumentUpload
+                  fieldName="taxClearanceUrl"
+                  label="Tax Clearance Certificate"
+                />
+                <DocumentUpload
+                  fieldName="exportLicenseUrl"
+                  label="Export License"
+                />
+                <DocumentUpload
+                  fieldName="governmentIdUrl"
+                  label="Director's Government ID"
                 />
               </div>
 

@@ -47,13 +47,15 @@ export function AppLayout({ children }: AppLayoutProps) {
   );
 
   return (
-    <div className="min-h-[100dvh] flex bg-background">
+    <div className="h-dvh overflow-hidden flex bg-background">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 border-r border-border bg-sidebar flex-shrink-0 flex flex-col">
         <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
           <img src="/bartar-logo.png" alt="Bartar" className="h-8" />
         </div>
-        <SidebarContent />
+        <div className="flex-1 overflow-y-auto">
+          <SidebarContent />
+        </div>
         <div className="p-4 border-t border-sidebar-border">
           <Button variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={logout}>
             <LogOut className="h-5 w-5 mr-3" />

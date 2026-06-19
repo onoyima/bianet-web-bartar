@@ -51,6 +51,7 @@ export interface BartarListing {
   status: string;
   createdAt: string;
   updatedAt: string;
+  imageUrls?: string[] | null;
 }
 
 export interface ListingsResponse {

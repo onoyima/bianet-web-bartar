@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useLocation, Link } from "wouter";
-import { useCreateBartarListing } from "@workspace/api-client-react";
+import { useCreateBartarListing, customFetch } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Upload, X, Loader2 } from "lucide-react";
 
 const schema = z.object({
   commodity: z.string().min(2, "Commodity type is required"),
@@ -31,6 +31,39 @@ export default function NewBartarListing() {
   const { toast } = useToast();
   const createMutation = useCreateBartarListing();
   const [isLoading, setIsLoading] = useState(false);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files?.length) return;
+
+    const remaining = 4 - imageUrls.length;
+    const toUpload = Array.from(files).slice(0, remaining);
+
+    setUploadingImages(true);
+    try {
+      for (const file of toUpload) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const result = await customFetch<{ url: string; key: string }>(
+          "/api/v1/bartar/listings/images/upload",
+          { method: "POST", body: formData }
+        );
+        setImageUrls((prev) => [...prev, result.url]);
+      }
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingImages(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImageUrls((prev) => prev.filter((_, i) => i !== index));
+  };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -49,7 +82,7 @@ export default function NewBartarListing() {
   const onSubmit = async (data: FormValues) => {
     setIsLoading(true);
     try {
-      await createMutation.mutateAsync({ data });
+      await createMutation.mutateAsync({ data: { ...data, imageUrls: imageUrls.length > 0 ? imageUrls : null } });
       toast({ title: "Listing Created", description: "Your commodity is now live on the Bartar exchange." });
       setLocation("/bartar");
     } catch (err: any) {
@@ -196,6 +229,50 @@ export default function NewBartarListing() {
                   </FormItem>
                 )}
               />
+
+              <div className="space-y-3">
+                <FormLabel>Images (2-4 photos recommended)</FormLabel>
+                <div className="flex flex-wrap gap-3">
+                  {imageUrls.map((url, idx) => (
+                    <div key={idx} className="relative h-24 w-24 rounded-lg overflow-hidden border border-border group">
+                      <img src={url} alt={`Upload ${idx + 1}`} className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="h-4 w-4 text-white" />
+                      </button>
+                    </div>
+                  ))}
+                  {imageUrls.length < 4 && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingImages}
+                      className="h-24 w-24 rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                    >
+                      {uploadingImages ? (
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                      ) : (
+                        <>
+                          <Upload className="h-6 w-6" />
+                          <span className="text-xs">{imageUrls.length}/4</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handleImageUpload}
+                />
+                <p className="text-xs text-muted-foreground">Upload up to 4 images. Supported formats: JPEG, PNG, WebP.</p>
+              </div>
 
               <Button type="submit" className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90" disabled={isLoading}>
                 {isLoading ? "Publishing..." : "Post Commodity Listing"}

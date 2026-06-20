@@ -31,6 +31,7 @@ import MessagesList from "@/pages/messages";
 import TradeChat from "@/pages/messages/chat";
 import Notifications from "@/pages/notifications";
 import Profile from "@/pages/profile";
+import CartPage from "@/pages/cart";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { AppLayout } from "@/components/layout/app-layout";
 
@@ -80,6 +81,7 @@ function ProtectedRoutes() {
         <Route path="/bartar/ai-diagnose" component={AiDiagnoseBartarPage} />
         <Route path="/messages" component={MessagesList} />
         <Route path="/messages/:tradeId" component={TradeChat} />
+        <Route path="/cart" component={CartPage} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/profile" component={Profile} />
         <Route component={NotFound} />
@@ -127,6 +129,7 @@ function Router() {
       <Route path="/bartar/ai-diagnose" component={ProtectedRoutes} />
       <Route path="/messages" component={ProtectedRoutes} />
       <Route path="/messages/:tradeId" component={ProtectedRoutes} />
+      <Route path="/cart" component={ProtectedRoutes} />
       <Route path="/notifications" component={ProtectedRoutes} />
       <Route path="/profile" component={ProtectedRoutes} />
       <Route component={NotFound} />

@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { Home, Building2, MessageSquare, Bell, User, LogOut, Moon, Sun, Menu, Settings, ChevronRight } from "lucide-react";
+import { Home, Building2, MessageSquare, Bell, User, LogOut, Moon, Sun, Menu, Settings, ChevronRight, BellDot, Handshake, FileText, TrendingUp, ShoppingCart } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { customFetch } from "@workspace/api-client-react";
+import { customFetch, ChatWidget } from "@workspace/api-client-react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -34,16 +34,40 @@ export function AppLayout({ children }: AppLayoutProps) {
   });
   const unreadCount = unreadData?.meta?.total ?? 0;
 
+  const { data: cartData } = useQuery({
+    queryKey: ["cart-count"],
+    queryFn: () => customFetch<{ data: unknown[]; count: number }>("/api/v1/cart"),
+    refetchInterval: 15000,
+  });
+  const cartCount = cartData?.count ?? 0;
+
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: Home },
-    { name: "Bartar Exchange", href: "/bartar", icon: Building2 },
+    { name: "Bartar Exchange", href: "/bartar", icon: Building2, exact: true },
+    { name: "Deals", href: "/bartar/deals", icon: Handshake },
+    { name: "RFQ", href: "/bartar/rfq", icon: FileText },
+    { name: "Market Intel", href: "/bartar/market-intel", icon: TrendingUp },
     { name: "Messages", href: "/messages", icon: MessageSquare },
-    { name: "Notifications", href: "/notifications", icon: Bell },
+  ];
+
+  const bottomLinks = [
+    { name: "Notifications", href: "/notifications", icon: BellDot },
+    { name: "Profile", href: "/profile", icon: User },
   ];
 
   const SidebarContent = () => (
     <nav className="flex-1 py-4 px-3 space-y-1">
       {navigation.map((item) => {
+        const isActive = item.exact ? location === item.href : location.startsWith(item.href);
+        return (
+          <Link key={item.name} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}>
+            <item.icon className="h-5 w-5" />
+            {item.name}
+          </Link>
+        );
+      })}
+      <hr className="my-2 border-sidebar-border" />
+      {bottomLinks.map((item) => {
         const isActive = location.startsWith(item.href);
         return (
           <Link key={item.name} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}>
@@ -100,8 +124,20 @@ export function AppLayout({ children }: AppLayoutProps) {
             </Sheet>
           </div>
 
-          {/* Right Section - Notifications, Theme, Profile */}
+          {/* Right Section - Cart, Notifications, Theme, Profile */}
           <div className="flex items-center gap-3">
+            {/* Cart */}
+            <Button variant="ghost" size="icon" asChild className="relative">
+              <Link href="/cart">
+                <ShoppingCart className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-bold text-white bg-primary rounded-full">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
+
             {/* Notifications */}
             <Button variant="ghost" size="icon" asChild className="relative">
               <Link href="/notifications">
@@ -169,6 +205,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           {children}
         </div>
       </main>
+      <ChatWidget userId={user?.id} />
     </div>
   );
 }

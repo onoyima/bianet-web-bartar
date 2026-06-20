@@ -26,6 +26,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const { data: unreadData } = useQuery({
     queryKey: ["unread-notifications"],
@@ -55,14 +56,19 @@ export function AppLayout({ children }: AppLayoutProps) {
     { name: "Profile", href: "/profile", icon: User },
   ];
 
-  const SidebarContent = () => (
+  const SidebarContent = ({ showLabels = true }: { showLabels?: boolean }) => (
     <nav className="flex-1 py-4 px-3 space-y-1">
       {navigation.map((item) => {
         const isActive = item.exact ? location === item.href : location.startsWith(item.href);
         return (
-          <Link key={item.name} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}>
-            <item.icon className="h-5 w-5" />
-            {item.name}
+          <Link
+            key={item.name}
+            href={item.href}
+            title={!showLabels ? item.name : undefined}
+            className={`flex items-center ${showLabels ? "gap-3 px-3" : "justify-center px-2"} py-2.5 rounded-md text-sm font-medium transition-all duration-200 ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}
+          >
+            <item.icon className="h-5 w-5 flex-shrink-0" />
+            {showLabels && <span className="truncate">{item.name}</span>}
           </Link>
         );
       })}
@@ -70,9 +76,14 @@ export function AppLayout({ children }: AppLayoutProps) {
       {bottomLinks.map((item) => {
         const isActive = location.startsWith(item.href);
         return (
-          <Link key={item.name} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}>
-            <item.icon className="h-5 w-5" />
-            {item.name}
+          <Link
+            key={item.name}
+            href={item.href}
+            title={!showLabels ? item.name : undefined}
+            className={`flex items-center ${showLabels ? "gap-3 px-3" : "justify-center px-2"} py-2.5 rounded-md text-sm font-medium transition-all duration-200 ${isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"}`}
+          >
+            <item.icon className="h-5 w-5 flex-shrink-0" />
+            {showLabels && <span className="truncate">{item.name}</span>}
           </Link>
         );
       })}
@@ -82,17 +93,26 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="h-dvh overflow-hidden flex bg-background">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 border-r border-border bg-sidebar flex-shrink-0 flex flex-col">
-        <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
-          <img src="/bartar-logo.png" alt="Bartar" className="h-8" />
+      <aside className={`hidden md:flex ${collapsed ? "w-16" : "w-64"} border-r border-border bg-sidebar flex-shrink-0 flex-col transition-all duration-300 ease-in-out`}>
+        <div className={`h-16 flex items-center ${collapsed ? "justify-center px-2" : "px-6"} border-b border-sidebar-border transition-all duration-300`}>
+          {collapsed ? (
+            <Building2 className="h-8 w-8 text-primary animate-pulse" />
+          ) : (
+            <img src="/bartar-logo.png" alt="Bartar" className="h-8 max-w-full object-contain" />
+          )}
         </div>
         <div className="flex-1 overflow-y-auto">
-          <SidebarContent />
+          <SidebarContent showLabels={!collapsed} />
         </div>
-        <div className="p-4 border-t border-sidebar-border">
-          <Button variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={logout}>
-            <LogOut className="h-5 w-5 mr-3" />
-            Log Out
+        <div className="p-4 border-t border-sidebar-border flex justify-center">
+          <Button
+            variant="ghost"
+            title={collapsed ? "Log Out" : undefined}
+            className={`w-full ${collapsed ? "justify-center px-2" : "justify-start"} text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent`}
+            onClick={logout}
+          >
+            <LogOut className={`h-5 w-5 flex-shrink-0 ${collapsed ? "" : "mr-3"}`} />
+            {!collapsed && <span>Log Out</span>}
           </Button>
         </div>
       </aside>
@@ -101,8 +121,8 @@ export function AppLayout({ children }: AppLayoutProps) {
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Navbar */}
         <header className="h-16 border-b border-border bg-background flex items-center justify-between px-4 md:px-8">
-          {/* Mobile Menu Trigger */}
-          <div className="flex items-center">
+          {/* Menu Triggers */}
+          <div className="flex items-center gap-2">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
@@ -113,7 +133,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
                   <img src="/bartar-logo.png" alt="Bartar" className="h-8" />
                 </div>
-                <SidebarContent />
+                <SidebarContent showLabels={true} />
                 <div className="p-4 border-t border-sidebar-border">
                   <Button variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={logout}>
                     <LogOut className="h-5 w-5 mr-3" />
@@ -122,6 +142,14 @@ export function AppLayout({ children }: AppLayoutProps) {
                 </div>
               </SheetContent>
             </Sheet>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden md:flex text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
           </div>
 
           {/* Right Section - Cart, Notifications, Theme, Profile */}

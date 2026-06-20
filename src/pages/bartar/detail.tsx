@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ShieldCheck, FileText, Scale, HandshakeIcon, MessageSquare, ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
+import { ArrowLeft, ShieldCheck, FileText, Scale, HandshakeIcon, MessageSquare, ChevronLeft, ChevronRight, ImageIcon, Star } from "lucide-react";
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
@@ -40,6 +40,42 @@ export default function BartarDetail() {
   const [offeredQty, setOfferedQty] = useState("");
   const [negMsg, setNegMsg] = useState("");
   const [submittingNeg, setSubmittingNeg] = useState(false);
+
+  // Reviews state
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    setReviewsLoading(true);
+    customFetch<{ data: any[] }>(`/api/v1/reviews/${id}`)
+      .then((res) => setReviews(res.data ?? []))
+      .catch(() => {})
+      .finally(() => setReviewsLoading(false));
+  }, [id]);
+
+  const handleSubmitReview = async () => {
+    if (reviewRating === 0) return;
+    setSubmittingReview(true);
+    try {
+      await customFetch("/api/v1/reviews", {
+        method: "POST",
+        body: JSON.stringify({ listingId: id, rating: reviewRating, comment: reviewComment || undefined }),
+      });
+      toast({ title: "Review submitted", description: "Thank you for your feedback!" });
+      setReviewRating(0);
+      setReviewComment("");
+      const res = await customFetch<{ data: any[] }>(`/api/v1/reviews/${id}`);
+      setReviews(res.data ?? []);
+    } catch (err: any) {
+      toast({ title: "Failed to submit review", description: err.data?.error ?? err.message, variant: "destructive" });
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   useEffect(() => {
     if (!id || !isAuthenticated) return;
@@ -316,6 +352,54 @@ export default function BartarDetail() {
                           </Button>
                         </div>
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Reviews Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Reviews & Ratings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+                <h4 className="font-medium text-sm">Write a Review</h4>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button key={star} type="button" onClick={() => setReviewRating(star)} className="p-0.5">
+                      <Star className={`h-5 w-5 ${star <= reviewRating ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
+                    </button>
+                  ))}
+                </div>
+                <Textarea
+                  placeholder="Share your experience with this listing..."
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  className="min-h-[80px]"
+                />
+                <Button size="sm" onClick={handleSubmitReview} disabled={reviewRating === 0 || submittingReview}>
+                  {submittingReview ? "Submitting..." : "Submit Review"}
+                </Button>
+              </div>
+
+              {reviewsLoading ? (
+                <div className="text-sm text-muted-foreground text-center py-4">Loading reviews...</div>
+              ) : reviews.length === 0 ? (
+                <div className="text-sm text-muted-foreground text-center py-4">No reviews yet. Be the first to review!</div>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((r: any) => (
+                    <div key={r.id} className="p-3 border rounded-lg">
+                      <div className="flex items-center gap-1 mb-1">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star key={s} className={`h-4 w-4 ${s <= r.rating ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
+                        ))}
+                      </div>
+                      {r.comment && <p className="text-sm text-foreground">{r.comment}</p>}
+                      <p className="text-xs text-muted-foreground mt-1">{new Date(r.createdAt).toLocaleDateString()}</p>
                     </div>
                   ))}
                 </div>

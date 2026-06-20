@@ -132,10 +132,22 @@ export default function RfqDetailPage() {
                   </div>
                 ))}
                 {showCreateDeal && selectedOfferId && (
-                  <Button className="w-full bg-secondary text-secondary-foreground" onClick={() => createDeal.mutate()}>
-                    <Send className="h-4 w-4 mr-2" />
-                    {createDeal.isPending ? "Creating..." : "Confirm Deal"}
-                  </Button>
+                  <div className="space-y-3 pt-2 border-t">
+                    <div>
+                      <label className="text-sm font-medium">Agreed Price per kg ({rfq?.currency || "NGN"})</label>
+                      <input
+                        type="number"
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                        placeholder="Enter agreed price"
+                        value={agreedPrice}
+                        onChange={(e) => setAgreedPrice(e.target.value)}
+                      />
+                    </div>
+                    <Button className="w-full bg-secondary text-secondary-foreground" onClick={() => createDeal.mutate()} disabled={!agreedPrice || createDeal.isPending}>
+                      <Send className="h-4 w-4 mr-2" />
+                      {createDeal.isPending ? "Creating..." : "Confirm Deal"}
+                    </Button>
+                  </div>
                 )}
               </div>
             ) : (

@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { customFetch } from "@workspace/api-client-react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -24,6 +26,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const { data: unreadData } = useQuery({
+    queryKey: ["unread-notifications"],
+    queryFn: () => customFetch<{ meta: { total: number } }>("/api/v1/notifications?isRead=false&limit=1"),
+    refetchInterval: 30000,
+  });
+  const unreadCount = unreadData?.meta?.total ?? 0;
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: Home },
@@ -94,9 +103,14 @@ export function AppLayout({ children }: AppLayoutProps) {
           {/* Right Section - Notifications, Theme, Profile */}
           <div className="flex items-center gap-3">
             {/* Notifications */}
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon" asChild className="relative">
               <Link href="/notifications">
                 <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-bold text-white bg-red-500 rounded-full">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </Link>
             </Button>
 
